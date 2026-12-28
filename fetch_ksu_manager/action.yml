@@ -99,6 +99,7 @@ runs:
         echo "run-id=${RUN_ID}" >> "${GITHUB_OUTPUT}"
 
     - name: Download manager artifacts
+      if: steps.find-run.outputs.run-id != ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
@@ -123,6 +124,7 @@ runs:
         gh run download "${RUN_ID}" --repo "${REPO}" --pattern "manager*" -D /tmp/_ksu_manager_dl
 
     - name: Rename and stage into dist dir
+      if: steps.find-run.outputs.run-id != ''
       shell: bash
       run: |
         set -euo pipefail
