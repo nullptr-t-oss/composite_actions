@@ -53,7 +53,7 @@ runs:
           rksu)
             echo "repo=ReSukiSU/ReSukiSU" >> "${GITHUB_OUTPUT}"
             echo "workflow=Build Manager" >> "${GITHUB_OUTPUT}"
-            echo -e "${_name} [${blue}log${end}] repo is set to: ${green}ReSukiSU/ReSukiSU/${end}"
+            echo -e "${_name} [${blue}log${end}] repo is set to: ${green}ReSukiSU/ReSukiSU${end}"
             ;;
           *)
             echo -e "${_name} [${red}error${end}] input ksu-type ${red}'${{ inputs.ksu-type }}'${end} is not supported at the moment"
