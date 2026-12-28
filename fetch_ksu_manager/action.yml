@@ -121,7 +121,7 @@ runs:
         mkdir -p /tmp/_ksu_manager_dl
 
         echo -e "${_name} [${blue}log${end}] fetching manager artifacts"
-        gh run download "${RUN_ID}" --repo "${REPO}" --pattern "manager*" -D /tmp/_ksu_manager_dl
+        gh run download "${RUN_ID}" --repo "${REPO}" --pattern "*[mM]anager*" -D /tmp/_ksu_manager_dl
 
     - name: Rename and stage into dist dir
       if: steps.find-run.outputs.run-id != ''
