@@ -87,8 +87,8 @@ runs:
           --repo "${REPO}" \
           --commit "${SHA}" \
           --workflow "${WORKFLOW}" \
-          --json databaseId,status \
-          --jq '[.[] | select(.status == "completed")][0].databaseId')
+          --json databaseId,status,conclusion \
+          --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId')
 
         if [ -z "${RUN_ID}" ] || [ "${RUN_ID}" == "null" ]; then
           echo -e "${_name} [${red}error${end}] no completed ${blue}'${WORKFLOW}'${end} run found for commit ${red}${SHA}${end} on ${red}${REPO}${end}"
