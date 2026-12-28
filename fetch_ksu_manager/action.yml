@@ -3,7 +3,7 @@ description: "Downloads KSU (or its fork) manager APK (normal + spoofed) built b
 
 inputs:
   ksu-type:
-    description: "KSU variant to fetch (currently supported: 'ksu', 'ksun', 'kowsu' & 'rksu' )"
+    description: "KSU variant to fetch (currently supported: 'ksu', 'ksun', 'kowsu', 'rksu', 'bakasu', 'finasu' & 'sukisunova')"
     required: true
   dist-dir:
     description: 'Directory to place the renamed APKs into'
@@ -54,6 +54,21 @@ runs:
             echo "repo=ReSukiSU/ReSukiSU" >> "${GITHUB_OUTPUT}"
             echo "workflow=Build Manager" >> "${GITHUB_OUTPUT}"
             echo -e "${_name} [${blue}log${end}] repo is set to: ${green}ReSukiSU/ReSukiSU${end}"
+            ;;
+          bakasu)
+            echo "repo=Baka-SU/BakaSU" >> "${GITHUB_OUTPUT}"
+            echo "workflow=Build Manager" >> "${GITHUB_OUTPUT}"
+            echo -e "${_name} [${blue}log${end}] repo is set to: ${green}Baka-SU/BakaSU${end}"
+            ;;
+          finasu)
+            echo "repo=LyraVoid/FinaSU" >> "${GITHUB_OUTPUT}"
+            echo "workflow=Build Manager" >> "${GITHUB_OUTPUT}"
+            echo -e "${_name} [${blue}log${end}] repo is set to: ${green}LyraVoid/FinaSU${end}"
+            ;;
+          sukisunova)
+            echo "repo=SukiSU-Nova/SukiSU-Nova" >> "${GITHUB_OUTPUT}"
+            echo "workflow=Build Manager APK" >> "${GITHUB_OUTPUT}"
+            echo -e "${_name} [${blue}log${end}] repo is set to: ${green}SukiSU-Nova/SukiSU-Nova${end}"
             ;;
           *)
             echo -e "${_name} [${red}error${end}] input ksu-type ${red}'${{ inputs.ksu-type }}'${end} is not supported at the moment"
