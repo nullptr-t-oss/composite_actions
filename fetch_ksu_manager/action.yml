@@ -11,6 +11,10 @@ inputs:
   commit-hash:
     description: 'Full commit SHA on the KSU manager repo to pull the built manager from'
     required: true
+  simplified-file-name:
+    description: 'Download managers with simplified file names like ksun_spoofed.apk'
+    required: false
+    default: 'true'
   github-token:
     description: 'Token with Actions read access to the target repo (defaults to the calling workflow token)'
     required: true
@@ -176,6 +180,10 @@ runs:
             out="${DIST}/${TYPE}.apk"
           else
             out="${DIST}/${TYPE}${suffix}.apk"
+          fi
+
+          if [ "${{ inputs.simplified-file-name }}" == "false" ]; then
+            out="${DIST}/$(basename "${apk}")"
           fi
 
           cp "${apk}" "${out}"
