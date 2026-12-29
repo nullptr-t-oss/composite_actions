@@ -200,7 +200,11 @@ runs:
           fi
 
           if [ "${{ inputs.simplified-file-name }}" == "false" ]; then
-            out="${DIST}/$(basename "${apk}")"
+            fname="$(basename "${apk}")"
+            out="${DIST}/${fname}"
+            if [ -e "${out}" ]; then
+              out="${DIST}/${fname%.apk}${suffix:-_${artifact_name}}.apk"
+            fi
           fi
 
           cp "${apk}" "${out}"
