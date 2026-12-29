@@ -1,0 +1,168 @@
+name: Unit Test Fetch KSU Manager Composite Action
+
+on:
+  push:
+    paths:
+      - 'fetch_ksu_manager/action.yml'
+      - '.github/workflows/test-fetch-ksu-manager.yml'
+  pull_request:
+    paths:
+      - 'fetch_ksu_manager/action.yml'
+      - '.github/workflows/test-fetch-ksu-manager.yml'
+  workflow_dispatch:
+    inputs:
+      commit-hash:
+        description: 'Optional commit SHA to test (leave empty to query the latest successful run per repo)'
+        required: false
+        default: ''
+      ksu-type:
+        description: 'Specific ksu-type to test (leave empty to test all variants)'
+        required: false
+        default: ''
+
+jobs:
+  test-fetch:
+    name: Unit Test KSU Manager Download (${{ matrix.variant.type }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - { type: 'ksu', repo: 'tiann/KernelSU', workflow: 'Build Manager' }
+          - { type: 'ksun', repo: 'KernelSU-Next/KernelSU-Next', workflow: 'Build Manager CI' }
+          - { type: 'kowsu', repo: 'KOWX712/KernelSU', workflow: 'Build Manager' }
+          - { type: 'rksu', repo: 'ReSukiSU/ReSukiSU', workflow: 'Build Manager' }
+          - { type: 'bakasu', repo: 'Baka-SU/BakaSU', workflow: 'Build Manager' }
+          - { type: 'finasu', repo: 'LyraVoid/FinaSU', workflow: 'Build Manager' }
+          - { type: 'sukisunova', repo: 'SukiSU-Nova/SukiSU-Nova', workflow: 'Build Manager APK' }
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve target commit SHA
+        id: target
+        if: inputs.ksu-type == '' || inputs.ksu-type == matrix.variant.type
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_SHA: ${{ inputs.commit-hash }}
+          REPO: ${{ matrix.variant.repo }}
+          WORKFLOW: ${{ matrix.variant.workflow }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "${INPUT_SHA}" ]; then
+            echo "sha=${INPUT_SHA}" >> "${GITHUB_OUTPUT}"
+            echo "Using manually provided SHA: ${INPUT_SHA}"
+            exit 0
+          fi
+
+          # Query the commit SHA of the latest successful manager build so CI tests against an existing artifact
+          LATEST_SHA=$(gh run list \
+            --repo "${REPO}" \
+            --workflow "${WORKFLOW}" \
+            --status success \
+            --limit 1 \
+            --json headSha \
+            --jq '.[0].headSha')
+
+          if [ -z "${LATEST_SHA}" ] || [ "${LATEST_SHA}" == "null" ]; then
+            echo "::warning::No successful '${WORKFLOW}' run found on ${REPO}; falling back to default branch HEAD"
+            LATEST_SHA=$(gh api "repos/${REPO}/commits" --jq '.[0].sha')
+          fi
+
+          echo "sha=${LATEST_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved target SHA for ${REPO}: ${LATEST_SHA}"
+
+      - name: Run Fetch KSU Manager (simplified-file-name = true)
+        if: inputs.ksu-type == '' || inputs.ksu-type == matrix.variant.type
+        uses: ./fetch_ksu_manager
+        with:
+          ksu-type: ${{ matrix.variant.type }}
+          dist-dir: ./dist/${{ matrix.variant.type }}/simplified
+          commit-hash: ${{ steps.target.outputs.sha }}
+          simplified-file-name: true
+          github-token: ${{ github.token }}
+
+      - name: Run Fetch KSU Manager (simplified-file-name = false)
+        if: inputs.ksu-type == '' || inputs.ksu-type == matrix.variant.type
+        uses: ./fetch_ksu_manager
+        with:
+          ksu-type: ${{ matrix.variant.type }}
+          dist-dir: ./dist/${{ matrix.variant.type }}/original
+          commit-hash: ${{ steps.target.outputs.sha }}
+          simplified-file-name: false
+          github-token: ${{ github.token }}
+
+      - name: Verify staged APKs & write job summary
+        if: inputs.ksu-type == '' || inputs.ksu-type == matrix.variant.type
+        run: |
+          set -euo pipefail
+
+          TYPE="${{ matrix.variant.type }}"
+          REPO="${{ matrix.variant.repo }}"
+          SHA="${{ steps.target.outputs.sha }}"
+          DIST_SIMPLIFIED="./dist/${TYPE}/simplified"
+          DIST_ORIGINAL="./dist/${TYPE}/original"
+
+          {
+            echo "### Test summary for KSU variant: \`${TYPE}\`"
+            echo "**Repo:** [\`${REPO}\`](https://github.com/${REPO})"
+            echo "**Commit:** [\`${SHA:0:7}\`](https://github.com/${REPO}/commit/${SHA})"
+            echo ""
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          shopt -s nullglob
+          simplified_apks=("${DIST_SIMPLIFIED}"/*.apk)
+          original_apks=("${DIST_ORIGINAL}"/*.apk)
+
+          failed=0
+
+          write_table() {
+            local label="$1"
+            shift
+            local files=("$@")
+
+            echo "#### ${label}" >> "${GITHUB_STEP_SUMMARY}"
+            echo "| Staged APK | Size |" >> "${GITHUB_STEP_SUMMARY}"
+            echo "| :--- | :--- |" >> "${GITHUB_STEP_SUMMARY}"
+
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "| *No APKs staged* | - |" >> "${GITHUB_STEP_SUMMARY}"
+              echo "" >> "${GITHUB_STEP_SUMMARY}"
+              return 1
+            fi
+
+            for apk in "${files[@]}"; do
+              size=$(du -h "${apk}" | cut -f1)
+              echo "| \`$(basename "${apk}")\` | ${size} |" >> "${GITHUB_STEP_SUMMARY}"
+            done
+            echo "" >> "${GITHUB_STEP_SUMMARY}"
+          }
+
+          if ! write_table "Simplified (\`simplified-file-name: true\`)" "${simplified_apks[@]}"; then
+            echo "::error::Expected at least one APK in ${DIST_SIMPLIFIED}, found none."
+            failed=1
+          fi
+
+          if ! write_table "Original (\`simplified-file-name: false\`)" "${original_apks[@]}"; then
+            echo "::error::Expected at least one APK in ${DIST_ORIGINAL}, found none."
+            failed=1
+          fi
+
+          # Verify simplified filenames match <type>[_<suffix>].apk
+          for apk in "${simplified_apks[@]}"; do
+            fname="$(basename "${apk}")"
+            if [[ ! "${fname}" =~ ^${TYPE}(_[a-z0-9_]+)?\.apk$ ]]; then
+              echo "::error::Simplified APK '${fname}' does not match expected pattern '^${TYPE}(_[a-z0-9_]+)?\.apk$'."
+              failed=1
+            fi
+          done
+
+          # Verify both modes staged the same number of APKs
+          if [ ${#simplified_apks[@]} -ne ${#original_apks[@]} ]; then
+            echo "::error::APK count mismatch: simplified=${#simplified_apks[@]}, original=${#original_apks[@]}."
+            failed=1
+          fi
+
+          exit "${failed}"
