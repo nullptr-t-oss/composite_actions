@@ -34,7 +34,6 @@ jobs:
           - { type: 'rksu', repo: 'ReSukiSU/ReSukiSU', workflow: 'Build Manager' }
           - { type: 'bakasu', repo: 'Baka-SU/BakaSU', workflow: 'Build Manager' }
           - { type: 'finasu', repo: 'LyraVoid/FinaSU', workflow: 'Build Manager' }
-          - { type: 'sukisunova', repo: 'SukiSU-Nova/SukiSU-Nova', workflow: 'Build Manager APK' }
 
     steps:
       - name: Checkout repository
