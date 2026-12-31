@@ -103,11 +103,22 @@ runs:
           --commit "${SHA}" \
           --workflow "${WORKFLOW}" \
           --json databaseId,status,conclusion \
-          --jq '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId')
+          --jq '([.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId) // empty')
 
-        if [ -z "${RUN_ID}" ] || [ "${RUN_ID}" == "null" ]; then
-          echo -e "${_name} [${red}error${end}] no completed ${blue}'${WORKFLOW}'${end} run found for commit ${red}${SHA}${end} on ${red}${REPO}${end}"
-          # Dont exit just warn the user
+        if [ -z "${RUN_ID}" ]; then
+          echo -e "${_name} [${yellow}warning${end}] no completed ${blue}'${WORKFLOW}'${end} run found, checking manual workflow runs for ${SHA}..."
+          RUN_ID=$(gh run list \
+            --repo "${REPO}" \
+            --commit "${SHA}" \
+            --event workflow_dispatch \
+            --json databaseId,status,conclusion,workflowName \
+            --jq '([.[] | select(.status == "completed" and .conclusion == "success")] | (map(select(.workflowName | test("manager"; "i"))) + .)[0].databaseId) // empty')
+        fi
+
+        if [ -z "${RUN_ID}" ]; then
+          echo -e "${_name} [${red}error${end}] no completed ${blue}'${WORKFLOW}'${end} or manual run found for commit ${red}${SHA}${end} on ${red}${REPO}${end}"
+          echo "run-id=" >> "${GITHUB_OUTPUT}"
+          exit 0
         fi
 
         echo -e "${_name} [${blue}log${end}] Resolved run: ${green}${RUN_ID}${end}"
