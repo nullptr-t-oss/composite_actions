@@ -15,6 +15,10 @@ inputs:
     description: 'Download managers with simplified file names like ksun_spoofed.apk'
     required: false
     default: 'true'
+  fallback-to-latest:
+    description: 'Fall back to the latest successful manager build if no run is found for commit-hash'
+    required: false
+    default: 'true'
   github-token:
     description: 'Token with Actions read access to the target repo (defaults to the calling workflow token)'
     required: true
@@ -113,6 +117,21 @@ runs:
             --event workflow_dispatch \
             --json databaseId,status,conclusion,workflowName \
             --jq '([.[] | select(.status == "completed" and .conclusion == "success")] | (map(select(.workflowName | test("manager"; "i"))) + .)[0].databaseId) // empty')
+        fi
+
+        if [ -z "${RUN_ID}" ] && [ "${{ inputs.fallback-to-latest }}" == "true" ]; then
+          echo -e "${_name} [${yellow}warning${end}] falling back to latest successful ${blue}'${WORKFLOW}'${end} build on ${REPO}..."
+          read -r RUN_ID LATEST_SHA < <(gh run list \
+            --repo "${REPO}" \
+            --workflow "${WORKFLOW}" \
+            --status success \
+            --limit 1 \
+            --json databaseId,headSha \
+            --jq '.[0] | if . then "\(.databaseId) \(.headSha)" else empty end')
+
+          if [ -n "${RUN_ID}" ]; then
+            echo -e "${_name} [${blue}log${end}] Using latest build from commit: ${green}${LATEST_SHA}${end}"
+          fi
         fi
 
         if [ -z "${RUN_ID}" ]; then
